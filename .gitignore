@@ -1,0 +1,14 @@
+# Lokale Ordner mit Nummern 90 bis 99
+/9[0-9]/
+/9[0-9]_*/
+/ENGINE/OUTPUT/
+*.jsonl
+*.zip
+!/EXPORTER_OPENAI_CLOUD/CHAT_EXPORTER_CLOUD.zip
+CHAT_EXPORT.md
+CHAT_EXPORT.json
+SOURCE_GPT.json
+VERIFY_REPORT.json
+ASSETS/
+__pycache__/
+.pytest_cache/

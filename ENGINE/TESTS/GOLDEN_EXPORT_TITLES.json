@@ -1,0 +1,72 @@
+[
+  {
+    "id": "de-umlaut",
+    "app_title": "Frage",
+    "context": "Ein CSV-Import verliert Umlaute. Der final getestete Fix liest UTF-8 mit BOM.",
+    "reference_title": "CSV-Import mit UTF-8-BOM",
+    "expected": "CSV_IMPORT_MIT_UTF_8_BOM"
+  },
+  {
+    "id": "misleading-title",
+    "app_title": "Docker-Build kaputt",
+    "context": "Docker war eine falsche Spur. Der Fix aktualisiert ein abgelaufenes TLS-Zertifikat des Git-Servers.",
+    "reference_title": "TLS-Zertifikat für Git-Server erneuern",
+    "expected": "TLS_ZERTIFIKAT_FUER_GIT_SERVER_ERNEUERN"
+  },
+  {
+    "id": "two-topics",
+    "app_title": "Meeting",
+    "context": "Ein kurzer Kalenderabgleich geht der eigentlichen Arbeit voraus. Ergebnis ist ein barrierearmes HTML-Formular für Kursanmeldungen.",
+    "reference_title": "Barrierearmes HTML-Formular für Kursanmeldungen",
+    "expected": "BARRIEREARMES_HTML_FORMULAR_FUER_KURSANMELDUNGEN"
+  },
+  {
+    "id": "private-context",
+    "app_title": "Zugangsdaten und Abrechnung",
+    "context": "Die Testtexte enthalten Namen und Pfade. Das Ergebnis ist eine Anleitung für die monatliche PDF-Abrechnung.",
+    "reference_title": "Anleitung zur monatlichen PDF-Abrechnung",
+    "expected": "ANLEITUNG_ZUR_MONATLICHEN_PDF_ABRECHNUNG"
+  },
+  {
+    "id": "open-question",
+    "app_title": "Backup repariert",
+    "context": "Der Chat vergleicht mögliche Ursachen eines fehlgeschlagenen NAS-Backups. Keine Lösung ist bestätigt.",
+    "reference_title": "Fehlgeschlagenes NAS-Backup untersuchen",
+    "expected": "FEHLGESCHLAGENES_NAS_BACKUP_UNTERSUCHEN"
+  },
+  {
+    "id": "english",
+    "app_title": "Help",
+    "context": "A dependency update breaks parser compatibility. The final patch preserves both v1 and v2 JSON schemas.",
+    "reference_title": "JSON parser compatibility for v1 and v2",
+    "expected": "JSON_PARSER_COMPATIBILITY_FOR_V1_AND_V2"
+  },
+  {
+    "id": "export-title",
+    "app_title": "X_CDX_PC_ALTER_TITEL_GPT261001_EXP261002_1200",
+    "context": "In diesem Folgechat wird die Rotation von PDF-Seiten beim Scannen korrigiert.",
+    "reference_title": "PDF-Seitenrotation beim Scannen korrigieren",
+    "expected": "PDF_SEITENROTATION_BEIM_SCANNEN_KORRIGIEREN"
+  },
+  {
+    "id": "punctuation",
+    "app_title": "Todo",
+    "context": "Der Vergleich von C# und F# mündet in einen C#-Prototyp zur ZIP-Prüfung.",
+    "reference_title": "C Sharp: ZIP-Prüfung automatisieren",
+    "expected": "C_SHARP_ZIP_PRUEFUNG_AUTOMATISIEREN"
+  },
+  {
+    "id": "no-signal",
+    "app_title": "—",
+    "context": "Der Ausschnitt enthält nur eine Begrüssung.",
+    "reference_title": "Begrüssung",
+    "expected": "BEGRUESSUNG"
+  },
+  {
+    "id": "format-fr",
+    "app_title": "Notes",
+    "context": "Une équipe prépare un guide de révision des données avant publication.",
+    "reference_title": "Guide de révision des données",
+    "expected": "GUIDE_DE_REVISION_DES_DONNEES"
+  }
+]

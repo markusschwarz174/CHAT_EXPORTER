@@ -1,4 +1,4 @@
-# ChatExporter
+# CHAT_EXPORTER 2.1.2
 
 `CHAT_EXPORTER` erzeugt lokale, selbsttragende und automatisch verifizierte
 Chatarchive. Der Erfolg ist maschinenlesbar: Nur `gate = FINAL` zusammen mit
@@ -36,7 +36,7 @@ pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode <MODUS> [Parameter]
 ## Projektstruktur
 
 ```text
-ChatExporter/
+CHAT_EXPORTER/
 ├── EXPORTER_ANTHROPIC/     Anleitung für Claude Code
 ├── EXPORTER_OPENAI/        lokale Codex-Engine und Rohformat
 ├── EXPORTER_OPENAI_CLOUD/  portables ChatGPT-Paket und Startprompt

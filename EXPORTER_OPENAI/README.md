@@ -2,6 +2,10 @@
 
 Der Exporter sichert lokale Codex-Sessions ohne Browser, Freigabelink oder zusätzliche Python-Pakete.
 
+Orchestrator-erstellte `agent_created_thread`-Sessions werden nicht implizit
+akzeptiert. Fuer sie gilt der gemeinsame Modus `CodexOrchestratedArchive`; die
+Provenienzregeln stehen in [ORCHESTRATED_CHAT](ORCHESTRATED_CHAT/README.md).
+
 ## Ergebnis
 
 Für jeden Export entsteht ein unveränderlicher Ordner nach der bestehenden RESOGENA-Konvention:

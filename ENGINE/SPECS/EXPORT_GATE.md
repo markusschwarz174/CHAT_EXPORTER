@@ -27,6 +27,12 @@ Claude-Export automatisch aus. Ein manueller spaeterer Kontrollschritt ist
 nicht mehr Teil des Normalablaufs. Der Modus `Verify` bleibt nur fuer erneute
 Integritaetskontrollen bestehender Archive erhalten.
 
+Fuer Codex gelten zwei getrennte Auswahlpolitiken: direkte Benutzerchats
+verwenden `HUMAN_VISIBLE_MAIN_THREAD_V1`; mit dem Orchestrator erstellte
+Arbeitschats verwenden ausschliesslich im Opt-in-Modus
+`ORCHESTRATED_WORK_CHAT_V1`. Delegationen werden dabei als `orchestrator`
+archiviert. Eine Umdeutung zur Rolle `user` ist ein Gate-Fehler.
+
 ## Sichtbarer Abschluss
 
 Die AI muss die JSON-Ausgabe des Exporters auswerten. Nur wenn gleichzeitig

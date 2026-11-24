@@ -51,11 +51,30 @@ function ConvertTo-UtcDateTimeOffset {
     return [DateTimeOffset]::Parse([string]$Value, [Globalization.CultureInfo]::InvariantCulture).ToUniversalTime()
 }
 
+function Get-CodexDelegationFromRecord {
+    param([Parameter(Mandatory)]$Record)
+    if (
+        [string]$Record.type -ne 'response_item' -or
+        [string]$Record.payload.type -ne 'function_call_output' -or
+        [string]$Record.payload.name -notin @('create_thread', 'send_message_to_thread')
+    ) { return $null }
+    $match = [regex]::Match(
+        [string]$Record.payload.output,
+        '(?s)^\s*<codex_delegation>\s*<source_thread_id>(?<source>.*?)</source_thread_id>\s*<input>(?<input>.*)</input>\s*</codex_delegation>\s*$'
+    )
+    if (-not $match.Success) { return $null }
+    [pscustomobject]@{
+        SourceThreadId = [Net.WebUtility]::HtmlDecode($match.Groups['source'].Value.Trim())
+        Text = [Net.WebUtility]::HtmlDecode($match.Groups['input'].Value)
+    }
+}
+
 function Get-ExpectedCodexMessages {
     param(
         [Parameter(Mandatory)][string]$RawPath,
         [Parameter(Mandatory)][string]$ThreadId,
-        [Parameter(Mandatory)][DateTimeOffset]$Cutoff
+        [Parameter(Mandatory)][DateTimeOffset]$Cutoff,
+        [Parameter(Mandatory)][string]$Policy
     )
     $expected = [Collections.Generic.List[object]]::new()
     $seenMessageIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -70,14 +89,38 @@ function Get-ExpectedCodexMessages {
             if (-not $sourceThreadId) { $sourceThreadId = $sessionId }
             $threadSource = Get-JsonPropertyValue $record.payload 'thread_source'
             if (-not $threadSource) { $threadSource = 'user' }
+            $allowedThreadSources = if ($Policy -eq 'ORCHESTRATED_WORK_CHAT_V1') { @('agent_created_thread') } else { @('user', 'chatgpt_handoff') }
             $currentEligible = (
                 [string]$sessionId -eq $ThreadId -and
                 [string]$sourceThreadId -eq $ThreadId -and
-                [string]$threadSource -in @('user', 'chatgpt_handoff')
+                [string]$threadSource -in $allowedThreadSources
             )
             continue
         }
-        if (-not $currentEligible -or [string]$record.type -ne 'response_item' -or [string]$record.payload.type -ne 'message') { continue }
+        if (-not $currentEligible) { continue }
+        if (
+            $Policy -eq 'ORCHESTRATED_WORK_CHAT_V1' -and
+            [string]$record.type -eq 'response_item' -and
+            [string]$record.payload.type -eq 'function_call_output'
+        ) {
+            $delegation = Get-CodexDelegationFromRecord -Record $record
+            if ($delegation) {
+                try { $timestamp = ConvertTo-UtcDateTimeOffset -Value $record.timestamp }
+                catch { Add-Failure 'RAW_MESSAGE_TIMESTAMP_INVALID' ([string]$record.payload.id); continue }
+                if ($timestamp -gt $Cutoff) { continue }
+                $sourceId = [string](Get-JsonPropertyValue $record.payload 'id')
+                if (-not $sourceId) { Add-Failure 'RAW_MESSAGE_SOURCE_ID_MISSING' ([string]$record.timestamp); continue }
+                if (-not $seenMessageIds.Add($sourceId)) { continue }
+                $expected.Add([pscustomobject]@{
+                    source_id = $sourceId
+                    timestamp = $timestamp
+                    role = 'orchestrator'
+                    content = $delegation.Text
+                })
+            }
+            continue
+        }
+        if ([string]$record.type -ne 'response_item' -or [string]$record.payload.type -ne 'message') { continue }
         $role = [string]$record.payload.role
         if ($role -notin @('user', 'assistant')) { continue }
         try { $timestamp = ConvertTo-UtcDateTimeOffset -Value $record.timestamp }
@@ -184,13 +227,17 @@ if ($failures.Count -eq 0) {
     )
     $requiresCodexSemantics = -not $isClaudeArchive
     $selection = if ($chat.metadata.PSObject.Properties['selection']) { $chat.metadata.selection } else { $null }
+    $selectionPolicy = if ($selection) { [string]$selection.policy } else { '' }
     if ($requiresCodexSemantics -and -not $selection) {
         Add-Failure 'SEMANTIC_SELECTION_METADATA_MISSING' 'metadata.selection fehlt.'
     }
     elseif ($requiresCodexSemantics) {
-        if ([string]$selection.policy -ne 'HUMAN_VISIBLE_MAIN_THREAD_V1') { Add-Failure 'SEMANTIC_POLICY_INVALID' ([string]$selection.policy) }
+        if ($selectionPolicy -notin @('HUMAN_VISIBLE_MAIN_THREAD_V1', 'ORCHESTRATED_WORK_CHAT_V1')) { Add-Failure 'SEMANTIC_POLICY_INVALID' $selectionPolicy }
         if (-not [bool]$selection.main_thread_verified) { Add-Failure 'MAIN_THREAD_NOT_VERIFIED' 'main_thread_verified != true' }
         if (-not [bool]$selection.human_visibility_verified) { Add-Failure 'HUMAN_VISIBILITY_NOT_VERIFIED' 'human_visibility_verified != true' }
+        if ($selectionPolicy -eq 'ORCHESTRATED_WORK_CHAT_V1' -and -not [bool]$selection.orchestrator_provenance_verified) {
+            Add-Failure 'ORCHESTRATOR_PROVENANCE_NOT_VERIFIED' 'orchestrator_provenance_verified != true'
+        }
         if (-not [bool]$selection.chronology_verified) { Add-Failure 'CHRONOLOGY_NOT_VERIFIED' 'chronology_verified != true' }
     }
 
@@ -248,7 +295,8 @@ if ($failures.Count -eq 0) {
             Add-Failure 'MESSAGE_SEQUENCE_INVALID' ("expected={0}; actual={1}" -f $expectedSequence, $message.sequence)
         }
         $expectedSequence++
-        if ([string]$message.role -notin @('user', 'assistant')) {
+        $allowedRoles = if ($selectionPolicy -eq 'ORCHESTRATED_WORK_CHAT_V1') { @('user', 'orchestrator', 'assistant') } else { @('user', 'assistant') }
+        if ([string]$message.role -notin $allowedRoles) {
             Add-Failure 'ROLE_NOT_HUMAN_VISIBLE' ("sequence={0}; role={1}" -f $message.sequence, $message.role)
         }
         if ([string]$message.role -eq 'assistant' -and [string]$message.phase -notin @('commentary', 'final_answer')) {
@@ -280,22 +328,32 @@ if ($failures.Count -eq 0) {
             if ([string]$provenance.source_session_id -ne [string]$chat.metadata.thread_id) {
                 Add-Failure 'MESSAGE_THREAD_MISMATCH' ("sequence={0}" -f $message.sequence)
             }
+            $allowedThreadSources = if ($selectionPolicy -eq 'ORCHESTRATED_WORK_CHAT_V1') { @('agent_created_thread') } else { @('user', 'chatgpt_handoff') }
             if (
                 [string]$provenance.source_thread_id -ne [string]$chat.metadata.thread_id -or
-                [string]$provenance.source_thread_source -notin @('user', 'chatgpt_handoff')
+                [string]$provenance.source_thread_source -notin $allowedThreadSources
             ) {
                 Add-Failure 'MESSAGE_MAIN_THREAD_INVALID' ("sequence={0}" -f $message.sequence)
             }
-            if ([string]$provenance.record_type -ne 'response_item' -or [string]$provenance.payload_type -ne 'message' -or [string]$provenance.visibility -ne 'HUMAN_VISIBLE') {
+            $isOrchestratorMessage = [string]$message.role -eq 'orchestrator'
+            $expectedPayloadType = if ($isOrchestratorMessage) { 'function_call_output' } else { 'message' }
+            $expectedVisibility = if ($isOrchestratorMessage) { 'ORCHESTRATOR_DELIVERED' } else { 'HUMAN_VISIBLE' }
+            if ([string]$provenance.record_type -ne 'response_item' -or [string]$provenance.payload_type -ne $expectedPayloadType -or [string]$provenance.visibility -ne $expectedVisibility) {
                 Add-Failure 'MESSAGE_PROVENANCE_INVALID' ("sequence={0}" -f $message.sequence)
             }
-            $expectedContentType = if ([string]$message.role -eq 'user') { 'input_text' } else { 'output_text' }
+            if ($isOrchestratorMessage -and (-not [string]$provenance.orchestrator_thread_id -or [string]$message.phase -ne 'delegation')) {
+                Add-Failure 'ORCHESTRATOR_MESSAGE_PROVENANCE_INVALID' ("sequence={0}" -f $message.sequence)
+            }
+            $expectedContentType = if ([string]$message.role -eq 'user') { 'input_text' } elseif ($isOrchestratorMessage) { 'delegation_input' } else { 'output_text' }
             if (@($provenance.content_types | Where-Object { $_ -ne $expectedContentType }).Count -gt 0 -or @($provenance.content_types).Count -eq 0) {
                 Add-Failure 'MESSAGE_CONTENT_TYPE_INVALID' ("sequence={0}" -f $message.sequence)
             }
             $provenanceKinds = @((Get-JsonPropertyValue $provenance 'content_item_kinds') | ForEach-Object { [string]$_ })
             if ([string]$message.role -eq 'user' -and ($provenanceKinds.Count -eq 0 -or @($provenanceKinds | Where-Object { $_ -notmatch '^user\.' }).Count -gt 0)) {
                 Add-Failure 'MESSAGE_CONTENT_ITEM_KIND_INVALID' ("sequence={0}" -f $message.sequence)
+            }
+            if ($isOrchestratorMessage -and ($provenanceKinds.Count -ne 1 -or $provenanceKinds[0] -notmatch '^orchestrator\.(create_thread|send_message_to_thread)$')) {
+                Add-Failure 'ORCHESTRATOR_CONTENT_ITEM_KIND_INVALID' ("sequence={0}" -f $message.sequence)
             }
         }
         }
@@ -320,7 +378,7 @@ if ($failures.Count -eq 0) {
     }
 
     if ($requiresCodexSemantics -and $rawPath -and (Test-Path -LiteralPath $rawPath -PathType Leaf) -and $cutoff) {
-        $expectedMessages = @(Get-ExpectedCodexMessages -RawPath $rawPath -ThreadId ([string]$chat.metadata.thread_id) -Cutoff $cutoff)
+        $expectedMessages = @(Get-ExpectedCodexMessages -RawPath $rawPath -ThreadId ([string]$chat.metadata.thread_id) -Cutoff $cutoff -Policy $selectionPolicy)
         if ($expectedMessages.Count -ne @($chat.messages).Count) {
             Add-Failure 'SEMANTIC_MESSAGE_COUNT_MISMATCH' ("expected={0}; actual={1}" -f $expectedMessages.Count, @($chat.messages).Count)
         }
@@ -335,7 +393,8 @@ if ($failures.Count -eq 0) {
             }
         }
         $cutoffMatches = @($chat.messages | Where-Object source_id -eq $cutoffSourceId)
-        if ($cutoffMatches.Count -ne 1 -or [string]$cutoffMatches[0].role -ne 'user') {
+        $allowedCutoffRoles = if ($selectionPolicy -eq 'ORCHESTRATED_WORK_CHAT_V1') { @('user', 'orchestrator') } else { @('user') }
+        if ($cutoffMatches.Count -ne 1 -or [string]$cutoffMatches[0].role -notin $allowedCutoffRoles) {
             Add-Failure 'CUTOFF_SOURCE_ID_INVALID' ([string]$cutoffSourceId)
         }
         else {

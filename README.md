@@ -1,4 +1,4 @@
-# CHAT_EXPORTER 2.1.2
+# CHAT_EXPORTER 2.2.0
 
 `CHAT_EXPORTER` erzeugt lokale, selbsttragende und automatisch verifizierte
 Chatarchive. Der Erfolg ist maschinenlesbar: Nur `gate = FINAL` zusammen mit
@@ -28,6 +28,7 @@ pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode <MODUS> [Parameter]
 |---|---|---|
 | `CodexArchive` | Codex-Session als selbsttragendes Archiv exportieren | automatisch, verpflichtend |
 | `CodexRaw` | kompatibler Alias fuer `CodexArchive` | automatisch, verpflichtend |
+| `CodexOrchestratedArchive` | Orchestrator-erstellten Codex-Arbeitschat mit Delegationsprovenienz exportieren | automatisch, verpflichtend |
 | `ClaudeArchive` | Claude-Session samt Assets archivieren | automatisch, verpflichtend |
 | `Verify` | bestehendes Archiv erneut pruefen | explizite Nachkontrolle |
 | `Test` | Regressionen und Gate-Smoketest ausfuehren | inklusive FAIL-Neustart |
@@ -39,6 +40,7 @@ pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode <MODUS> [Parameter]
 CHAT_EXPORTER/
 ├── EXPORTER_ANTHROPIC/     Anleitung für Claude Code
 ├── EXPORTER_OPENAI/        lokale Codex-Engine und Rohformat
+│   └── ORCHESTRATED_CHAT/  Opt-in-Modus fuer delegierte Arbeitschats
 ├── EXPORTER_OPENAI_CLOUD/  portables ChatGPT-Paket und Startprompt
 ├── ENGINE/
 │   ├── BUILDERS/          Archiv-Builder für Codex und Claude
@@ -82,6 +84,12 @@ Ohne `-Destination` landen Archive unter `ENGINE/OUTPUT/EXPORTS/`.
 `-Title` ist beim finalen Codex-Export verpflichtend. Fehlende deklarierte
 Inputs oder Outputs erzeugen `FAIL`. Bei Erfolg enthaelt die letzte JSON-Ausgabe
 den kopierbaren Wert `proposed_sidebar_name`.
+
+Fuer einen mit dem Codex-Orchestrator erzeugten `agent_created_thread` wird
+stattdessen `-Mode CodexOrchestratedArchive` verwendet. Der Modus archiviert
+`create_thread`- und `send_message_to_thread`-Lieferungen mit der eigenen Rolle
+`orchestrator`; er etikettiert sie nicht als direkte HUMAN-Nachrichten. Details
+stehen unter [ORCHESTRATED_CHAT](EXPORTER_OPENAI/ORCHESTRATED_CHAT/README.md).
 
 ## Claude: PRECHECK und Export
 

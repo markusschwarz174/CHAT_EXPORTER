@@ -5,8 +5,11 @@ Gemeinsamer Einstiegspunkt fuer das kanonische Projekt CHAT_EXPORTER.
 .DESCRIPTION
 Verdrahtet die beiden Exportpfade mit einem verpflichtenden Abschluss-Gate:
 
-  CodexArchive  Lokale Codex-JSONL finden, Archiv erzeugen und automatisch
-                verifizieren. CodexRaw bleibt als kompatibler Alias erhalten.
+  CodexArchive  Direkte lokale Codex-JSONL finden, Archiv erzeugen und
+                automatisch verifizieren. CodexRaw bleibt als Alias erhalten.
+  CodexOrchestratedArchive
+                Orchestrator-erstellte Codex-Arbeitschats mit eigener
+                Delegationsprovenienz exportieren und verifizieren.
   ClaudeArchive Selbsttragendes Claude-Archiv mit Assets und Pruefbericht bauen.
   Verify        Ein selbsttragendes CHAT_EXPORT-Archiv pruefen.
   Test          Syntax-, Layout- und Regressionstests ausfuehren.
@@ -24,7 +27,7 @@ Verdrahtet die beiden Exportpfade mit einem verpflichtenden Abschluss-Gate:
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('CodexArchive', 'CodexRaw', 'ClaudeArchive', 'Verify', 'Test', 'ValidateLayout')]
+    [ValidateSet('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive', 'Verify', 'Test', 'ValidateLayout')]
     [string]$Mode,
 
     # CodexRaw
@@ -73,7 +76,7 @@ if ($Mode -ne 'ValidateLayout') {
 }
 
 switch ($Mode) {
-    { $_ -in @('CodexArchive', 'CodexRaw') } {
+    { $_ -in @('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive') } {
         $builder = Join-Path $PSScriptRoot 'ENGINE\BUILDERS\BUILD_CODEX_CHAT_EXPORT.ps1'
         if (-not (Test-Path -LiteralPath $builder -PathType Leaf)) {
             throw "Codex-Archiv-Builder fehlt: $builder"
@@ -86,6 +89,7 @@ switch ($Mode) {
         if ($CodexInputPaths.Count -gt 0) { $arguments.InputPaths = $CodexInputPaths }
         if ($CodexOutputPaths.Count -gt 0) { $arguments.OutputPaths = $CodexOutputPaths }
         if ($IncludeInternal) { $arguments.IncludeInternal = $true }
+        if ($Mode -eq 'CodexOrchestratedArchive') { $arguments.ConversationMode = 'Orchestrated' }
         if ($DryRun) { $arguments.DryRun = $true }
         $result = & $builder @arguments
         $null = & $workfileCleanup -ProjectRoot $PSScriptRoot

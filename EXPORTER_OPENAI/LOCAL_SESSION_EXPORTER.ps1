@@ -12,6 +12,9 @@ param(
 
     [string]$CutoffSourceId,
 
+    [ValidateSet('Direct', 'Orchestrated')]
+    [string]$ConversationMode = 'Direct',
+
     [switch]$IncludeInternal
 )
 
@@ -19,9 +22,27 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:ExporterName = 'LOCAL_SESSION_EXPORTER'
-$script:ExporterVersion = '1.2.0'
-$script:SchemaVersion = '1.1.0'
+$script:ExporterVersion = '1.3.0'
+$script:SchemaVersion = '1.2.0'
 $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+
+$orchestratedModePath = Join-Path $PSScriptRoot 'ORCHESTRATED_CHAT\ORCHESTRATED_CHAT_MODE.ps1'
+if ($ConversationMode -eq 'Orchestrated') {
+    if (-not (Test-Path -LiteralPath $orchestratedModePath -PathType Leaf)) {
+        throw "Orchestrierter Codex-Modus fehlt: $orchestratedModePath"
+    }
+    . $orchestratedModePath
+    $conversationDefinition = Get-OrchestratedChatModeDefinition
+}
+else {
+    $conversationDefinition = [pscustomobject]@{
+        Policy = 'HUMAN_VISIBLE_MAIN_THREAD_V1'
+        ThreadSources = @('user', 'chatgpt_handoff')
+        DelegationTools = @()
+        AllowedRoles = @('user', 'assistant')
+        CutoffRoles = @('user')
+    }
+}
 
 function Get-CodexHome {
     if ($env:CODEX_HOME) {
@@ -191,9 +212,9 @@ function Test-IsApprovalAssistantText {
 function Get-InferredTitle {
     param([Parameter(Mandatory)][System.Collections.IEnumerable]$Messages)
 
-    $firstUser = $Messages | Where-Object role -eq 'user' | Select-Object -First 1
-    if (-not $firstUser) { return 'Untitled Codex Chat' }
-    $text = ($firstUser.contents | ForEach-Object { $_.text }) -join ' '
+    $firstInput = $Messages | Where-Object { [string]$_.role -in @('user', 'orchestrator') } | Select-Object -First 1
+    if (-not $firstInput) { return 'Untitled Codex Chat' }
+    $text = ($firstInput.contents | ForEach-Object { $_.text }) -join ' '
     $text = [regex]::Replace($text, '<[^>]+>', ' ')
     $text = [regex]::Replace($text, '\s+', ' ').Trim()
     if (-not $text) { return 'Untitled Codex Chat' }
@@ -404,14 +425,12 @@ try {
             if (-not $currentThreadId) { $currentThreadId = [string]$recordSessionId }
             $currentThreadSource = [string](Get-OptionalPropertyValue -InputObject $record.payload -Name 'thread_source')
             if (-not $currentThreadSource) { $currentThreadSource = 'user' }
-            # A ChatGPT conversation handed off into a local Codex task uses
-            # thread_source=chatgpt_handoff for the canonical main fragment.
-            # Treat that source like a user-owned main thread while continuing
-            # to exclude guardian/subagent fragments whose id differs from the
-            # target session id.
+            # Der gewaehlte Modus definiert die erlaubte Hauptthread-Provenienz.
+            # Direkte Benutzerchats und orchestrierte Arbeitschats bleiben
+            # dadurch getrennte, explizite Auswahlpolitiken.
             $currentThreadEligible = (
                 $currentThreadId -eq $targetSessionId -and
-                $currentThreadSource -in @('user', 'chatgpt_handoff')
+                $currentThreadSource -in @($conversationDefinition.ThreadSources)
             )
             if (-not $currentThreadEligible) {
                 $excludedRecords.Add([ordered]@{ reason = 'FOREIGN_THREAD_FRAGMENT'; thread_id = $currentThreadId; thread_source = $currentThreadSource })
@@ -425,11 +444,55 @@ try {
             [void]$models.Add([string]$record.payload.model)
             continue
         }
-        if ($record.type -ne 'response_item' -or $record.payload.type -ne 'message') { continue }
         if (-not $currentThreadEligible) {
-            $excludedRecords.Add([ordered]@{ reason = 'FOREIGN_THREAD_RECORD'; thread_id = $currentThreadId; source_id = [string]$record.payload.id })
+            $excludedRecords.Add([ordered]@{
+                reason = 'FOREIGN_THREAD_RECORD'
+                thread_id = $currentThreadId
+                source_id = [string](Get-OptionalPropertyValue -InputObject $record.payload -Name 'id')
+            })
             continue
         }
+
+        if (
+            $ConversationMode -eq 'Orchestrated' -and
+            $record.type -eq 'response_item' -and
+            $record.payload.type -eq 'function_call_output' -and
+            [string]$record.payload.name -in @($conversationDefinition.DelegationTools)
+        ) {
+            if (-not $record.timestamp) { throw "SEMANTIC_GATE_FAIL: Delegation '$($record.payload.id)' hat keinen Zeitstempel." }
+            $recordTimestamp = ConvertTo-UtcDateTimeOffset -Value $record.timestamp
+            if ($recordTimestamp -gt $cutoff) {
+                $excludedRecords.Add([ordered]@{ reason = 'AFTER_CUTOFF'; role = 'orchestrator'; source_id = [string]$record.payload.id })
+                continue
+            }
+            $delegation = ConvertFrom-CodexDelegationRecord -Record $record
+            if (-not $delegation) { continue }
+            if (-not $seenMessageIds.Add($delegation.SourceId)) {
+                $excludedRecords.Add([ordered]@{ reason = 'DUPLICATE_MESSAGE_ID_REPLAY'; role = 'orchestrator'; source_id = $delegation.SourceId })
+                continue
+            }
+            $messages.Add([ordered]@{
+                sequence = $messages.Count + 1
+                source_id = $delegation.SourceId
+                created_at = $recordTimestamp.ToString('o')
+                role = 'orchestrator'
+                phase = 'delegation'
+                contents = @([ordered]@{ type = 'delegation_input'; text = $delegation.Text })
+                source_session_id = $targetSessionId
+                source_thread_id = $currentThreadId
+                source_thread_source = $currentThreadSource
+                orchestrator_thread_id = $delegation.SourceThreadId
+                record_type = 'response_item'
+                payload_type = 'function_call_output'
+                content_types = @('delegation_input')
+                content_item_kinds = @("orchestrator.$($delegation.ToolName)")
+                visibility = 'ORCHESTRATOR_DELIVERED'
+                selection_reason = 'VERIFIED_CODEX_DELEGATION'
+            })
+            continue
+        }
+
+        if ($record.type -ne 'response_item' -or $record.payload.type -ne 'message') { continue }
 
         $role = [string]$record.payload.role
         if ($role -notin @('user', 'assistant')) {
@@ -537,6 +600,7 @@ try {
             source_session_id = $targetSessionId
             source_thread_id = $currentThreadId
             source_thread_source = $currentThreadSource
+            orchestrator_thread_id = $null
             record_type = 'response_item'
             payload_type = 'message'
             content_types = $contentTypes.ToArray()
@@ -560,8 +624,8 @@ try {
     if ($messages.Count -eq 0) { throw 'Die JSONL-Datei enthält keine exportierbaren Nachrichten.' }
     if ($CutoffSourceId) {
         $cutoffMessages = @($messages | Where-Object source_id -eq $CutoffSourceId)
-        if ($cutoffMessages.Count -ne 1 -or [string]$cutoffMessages[0].role -ne 'user') {
-            throw "SEMANTIC_GATE_FAIL: CutoffSourceId '$CutoffSourceId' ist keine eindeutige HUMAN-Nachricht im Hauptthread."
+        if ($cutoffMessages.Count -ne 1 -or [string]$cutoffMessages[0].role -notin @($conversationDefinition.CutoffRoles)) {
+            throw "SEMANTIC_GATE_FAIL: CutoffSourceId '$CutoffSourceId' ist keine eindeutige Eingabenachricht fuer den Modus '$ConversationMode'."
         }
         $cutoffMessageTime = [DateTimeOffset]::Parse([string]$cutoffMessages[0].created_at, [Globalization.CultureInfo]::InvariantCulture).ToUniversalTime()
         if ($cutoffMessageTime -ne $cutoff) {
@@ -585,9 +649,10 @@ try {
     $sourceHash = (Get-FileHash -LiteralPath $rawTarget -Algorithm SHA256).Hash.ToLowerInvariant()
 
     $userCount = @($messages | Where-Object role -eq 'user').Count
+    $orchestratorCount = @($messages | Where-Object role -eq 'orchestrator').Count
     $assistantCount = @($messages | Where-Object role -eq 'assistant').Count
-    $internalCount = $messages.Count - $userCount - $assistantCount
-    $lastVisibleUser = @($messages | Where-Object role -eq 'user' | Select-Object -Last 1)
+    $internalCount = $messages.Count - $userCount - $orchestratorCount - $assistantCount
+    $lastInput = @($messages | Where-Object { [string]$_.role -in @($conversationDefinition.CutoffRoles) } | Select-Object -Last 1)
     $document = [ordered]@{
         schema_version = $script:SchemaVersion
         export = [ordered]@{
@@ -601,18 +666,20 @@ try {
             normalized_folder_name = [IO.Path]::GetFileName($outputDirectory)
             include_internal = [bool]$IncludeInternal
             selection = [ordered]@{
-                policy = 'HUMAN_VISIBLE_MAIN_THREAD_V1'
+                policy = [string]$conversationDefinition.Policy
                 cutoff_at_utc = $cutoff.ToString('o')
                 cutoff_basis = $cutoffBasis
                 cutoff_source_id = if ($CutoffSourceId) { $CutoffSourceId } else { $null }
                 main_thread_verified = $true
                 human_visibility_verified = $true
+                orchestrator_provenance_verified = ($ConversationMode -eq 'Orchestrated')
                 chronology_verified = $true
                 excluded_records = $excludedRecords.Count
-                last_visible_user_at_utc = if ($lastVisibleUser.Count -eq 1) { [string]$lastVisibleUser[0].created_at } else { $null }
-                last_visible_user_source_id = if ($lastVisibleUser.Count -eq 1) { [string]$lastVisibleUser[0].source_id } else { $null }
-                allowed_roles = @('user', 'assistant')
-                allowed_content_types = @('input_text', 'output_text')
+                last_input_at_utc = if ($lastInput.Count -eq 1) { [string]$lastInput[0].created_at } else { $null }
+                last_input_source_id = if ($lastInput.Count -eq 1) { [string]$lastInput[0].source_id } else { $null }
+                last_input_role = if ($lastInput.Count -eq 1) { [string]$lastInput[0].role } else { $null }
+                allowed_roles = @($conversationDefinition.AllowedRoles)
+                allowed_content_types = @('input_text', 'delegation_input', 'output_text')
                 allowed_assistant_phases = @('commentary', 'final_answer', 'implicit')
             }
         }
@@ -633,6 +700,7 @@ try {
             source_lines = $sourceLineCount
             message_count = $messages.Count
             user_message_count = $userCount
+            orchestrator_message_count = $orchestratorCount
             assistant_message_count = $assistantCount
             internal_message_count = $internalCount
             source_sha256 = $sourceHash

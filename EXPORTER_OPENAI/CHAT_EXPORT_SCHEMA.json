@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://resogena.local/schemas/chat-export-1.0.0.json",
+  "$id": "https://resogena.local/schemas/chat-export-1.2.0.json",
   "title": "Normalized Chat Export",
   "description": "Provider-neutral machine format for archived AI chat sessions. The original provider export remains an immutable source file.",
   "type": "object",
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.0"
+      "const": "1.2.0"
     },
     "export": {
       "type": "object",
@@ -28,7 +28,8 @@
         "source_filename",
         "source_sha256",
         "normalized_folder_name",
-        "include_internal"
+        "include_internal",
+        "selection"
       ],
       "properties": {
         "export_id": { "type": "string", "format": "uuid" },
@@ -45,7 +46,20 @@
           "type": "string",
           "pattern": "^[A-Z0-9_]+_(CODEX|GPT|CLAUDE)[0-9]{6}_EXP[0-9]{6}(?:_R[0-9]{2})?$"
         },
-        "include_internal": { "type": "boolean" }
+        "include_internal": { "type": "boolean" },
+        "selection": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["policy", "cutoff_at_utc", "cutoff_source_id", "last_input_at_utc", "last_input_source_id", "last_input_role"],
+          "properties": {
+            "policy": { "type": "string", "enum": ["HUMAN_VISIBLE_MAIN_THREAD_V1", "ORCHESTRATED_WORK_CHAT_V1"] },
+            "cutoff_at_utc": { "type": "string", "format": "date-time" },
+            "cutoff_source_id": { "type": ["string", "null"] },
+            "last_input_at_utc": { "type": ["string", "null"], "format": "date-time" },
+            "last_input_source_id": { "type": ["string", "null"] },
+            "last_input_role": { "type": ["string", "null"], "enum": ["user", "orchestrator", null] }
+          }
+        }
       }
     },
     "session": {
@@ -92,6 +106,7 @@
         "source_lines",
         "message_count",
         "user_message_count",
+        "orchestrator_message_count",
         "assistant_message_count",
         "internal_message_count",
         "source_sha256"
@@ -100,6 +115,7 @@
         "source_lines": { "type": "integer", "minimum": 1 },
         "message_count": { "type": "integer", "minimum": 1 },
         "user_message_count": { "type": "integer", "minimum": 0 },
+        "orchestrator_message_count": { "type": "integer", "minimum": 0 },
         "assistant_message_count": { "type": "integer", "minimum": 0 },
         "internal_message_count": { "type": "integer", "minimum": 0 },
         "source_sha256": { "$ref": "#/$defs/sha256" }
@@ -128,13 +144,23 @@
     "message": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sequence", "source_id", "created_at", "role", "phase", "contents"],
+      "required": ["sequence", "source_id", "created_at", "role", "phase", "contents", "source_session_id", "source_thread_id", "source_thread_source", "orchestrator_thread_id", "record_type", "payload_type", "content_types", "content_item_kinds", "visibility", "selection_reason"],
       "properties": {
         "sequence": { "type": "integer", "minimum": 1 },
         "source_id": { "type": ["string", "null"] },
         "created_at": { "type": ["string", "null"], "format": "date-time" },
-        "role": { "type": "string", "enum": ["user", "assistant", "system", "developer", "tool", "other"] },
+        "role": { "type": "string", "enum": ["user", "orchestrator", "assistant", "system", "developer", "tool", "other"] },
         "phase": { "type": ["string", "null"] },
+        "source_session_id": { "type": "string", "minLength": 1 },
+        "source_thread_id": { "type": "string", "minLength": 1 },
+        "source_thread_source": { "type": "string", "minLength": 1 },
+        "orchestrator_thread_id": { "type": ["string", "null"] },
+        "record_type": { "type": "string", "minLength": 1 },
+        "payload_type": { "type": "string", "minLength": 1 },
+        "content_types": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "content_item_kinds": { "type": "array", "items": { "type": "string" } },
+        "visibility": { "type": "string", "minLength": 1 },
+        "selection_reason": { "type": "string", "minLength": 1 },
         "contents": {
           "type": "array",
           "minItems": 1,

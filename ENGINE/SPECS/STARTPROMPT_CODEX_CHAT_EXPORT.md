@@ -3,15 +3,18 @@
 Exportiere diesen Codex-Chat als überprüfbares, selbsttragendes Archiv.
 
 Lies zuerst `AGENTS.md`, [EXPORT_GATE.md](EXPORT_GATE.md) und [EXPORT_WORKFLOW.md](EXPORT_WORKFLOW.md).
-Verwende ausschliesslich den Modus `CodexArchive` des gemeinsamen Einstiegspunkts.
-`CodexRaw` ist nur ein kompatibler Alias und darf das Gate nicht umgehen.
+Verwende fuer direkt gestartete Benutzerchats den Modus `CodexArchive` des
+gemeinsamen Einstiegspunkts. `CodexRaw` ist nur ein kompatibler Alias und darf
+das Gate nicht umgehen. Ist `thread_source=agent_created_thread` technisch
+belegt, verwende den Opt-in-Modus `CodexOrchestratedArchive` und lies zusaetzlich
+`EXPORTER_OPENAI/ORCHESTRATED_CHAT/README.md`.
 
 ## Verbindlicher Aufruf
 
 1. PRECHECK:
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode CodexArchive -Source AKTUELL -Title '<INHALTLICHER TITEL>' -DryRun
+.\CHAT_EXPORTER.ps1 -Mode <CodexArchive|CodexOrchestratedArchive> -Source AKTUELL -Title '<INHALTLICHER TITEL>' -DryRun
 ```
 
 2. Titel, Nachrichtenzahl und deklarierte Inputs/Outputs pruefen.
@@ -24,7 +27,10 @@ Verwende ausschliesslich den Modus `CodexArchive` des gemeinsamen Einstiegspunkt
 
 ## Auftrag
 
-1. Bestimme die lokale Sitzungsquelle des aktuellen Chats und exportiere alle für HUMAN sichtbaren Nachrichten bis einschliesslich dieser Exportanweisung.
+1. Bestimme die lokale Sitzungsquelle des aktuellen Chats und exportiere alle
+   fuer HUMAN sichtbaren Nachrichten bis einschliesslich dieser Exportanweisung.
+   In orchestrierten Arbeitschats bleibt der zugestellte Auftrag als Rolle
+   `orchestrator` mit Quell-Thread-ID erhalten und wird nicht als HUMAN umgedeutet.
 2. Erhalte den Nachrichtentext 1:1. Unterscheide bei ASSISTANT sichtbar zwischen `commentary` und `final_answer`.
 3. Schließe System-/Developer-Anweisungen, internes Reasoning, Kontextprotokolle, Tool-Aufrufe und Tool-Ausgaben aus.
 4. Erzeuge im vereinbarten Zielordner einen aussagekräftigen Chatordner und darin:

@@ -20,6 +20,8 @@ $required = @(
     (Join-Path $projectRoot 'EXPORTER_OPENAI\TEST_LOCAL_SESSION_EXPORTER.ps1'),
     (Join-Path $projectRoot 'EXPORTER_OPENAI\TEST_FRAGMENTED_SESSION_EXPORTER.ps1'),
     (Join-Path $projectRoot 'EXPORTER_OPENAI\TEST_CONTAMINATED_SESSION_EXPORTER.ps1')
+    (Join-Path $projectRoot 'EXPORTER_OPENAI\ORCHESTRATED_CHAT\ORCHESTRATED_CHAT_MODE.ps1')
+    (Join-Path $projectRoot 'EXPORTER_OPENAI\ORCHESTRATED_CHAT\TEST_ORCHESTRATED_CHAT_MODE.ps1')
 )
 
 foreach ($path in $required) {
@@ -40,6 +42,7 @@ $engineRoot = Join-Path $projectRoot 'EXPORTER_OPENAI'
 & (Join-Path $engineRoot 'TEST_LOCAL_SESSION_EXPORTER.ps1')
 & (Join-Path $engineRoot 'TEST_FRAGMENTED_SESSION_EXPORTER.ps1')
 & (Join-Path $engineRoot 'TEST_CONTAMINATED_SESSION_EXPORTER.ps1')
+& (Join-Path $engineRoot 'ORCHESTRATED_CHAT\TEST_ORCHESTRATED_CHAT_MODE.ps1')
 & (Join-Path $PSScriptRoot 'TEST_EXPORT_TITLES.ps1')
 & (Join-Path $PSScriptRoot 'TEST_EXPORT_GATE.ps1')
 & (Join-Path $PSScriptRoot 'TEST_LAYOUT_CLEANUP.ps1')

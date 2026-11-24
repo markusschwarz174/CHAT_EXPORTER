@@ -7,6 +7,8 @@ param(
     [string]$CutoffSourceId,
     [string[]]$InputPaths = @(),
     [string[]]$OutputPaths = @(),
+    [ValidateSet('Direct', 'Orchestrated')]
+    [string]$ConversationMode = 'Direct',
     [switch]$IncludeInternal,
     [switch]$DryRun
 )
@@ -102,7 +104,7 @@ try {
     if ($IncludeInternal) {
         throw 'EXPORT_GATE_FAIL: -IncludeInternal ist mit einem HUMAN-sichtbaren Finalarchiv nicht vereinbar.'
     }
-    $rawArguments = @{ Source = $Source; Destination = $rawRoot }
+    $rawArguments = @{ Source = $Source; Destination = $rawRoot; ConversationMode = $ConversationMode }
     if ($Title) { $rawArguments.Title = $Title }
     if ($CutoffTimestampUtc) { $rawArguments.CutoffTimestampUtc = $CutoffTimestampUtc }
     if ($CutoffSourceId) { $rawArguments.CutoffSourceId = $CutoffSourceId }
@@ -129,7 +131,7 @@ try {
     $exported = [DateTimeOffset]::UtcNow
     $exportedLocal = [TimeZoneInfo]::ConvertTime($exported, $timeZone)
     $archiveName = '{0}_GPT{1}_EXP{2}' -f $normalizedTitle, $startedLocal.ToString('yyMMdd'), $exportedLocal.ToString('yyMMdd_HHmm')
-    $suggestedCutoffAtUtc = ConvertTo-UtcIsoString -Value $legacy.export.selection.last_visible_user_at_utc
+    $suggestedCutoffAtUtc = ConvertTo-UtcIsoString -Value $legacy.export.selection.last_input_at_utc
 
     if ($DryRun) {
         [ordered]@{
@@ -143,11 +145,12 @@ try {
             proposed_sidebar_name_after_pass = 'X_' + $archiveName
             message_count = @($legacy.messages).Count
             suggested_cutoff_at_utc = $suggestedCutoffAtUtc
-            suggested_cutoff_source_id = [string]$legacy.export.selection.last_visible_user_source_id
+            suggested_cutoff_source_id = [string]$legacy.export.selection.last_input_source_id
+            suggested_cutoff_role = [string]$legacy.export.selection.last_input_role
             excluded_source_records = [int]$legacy.export.selection.excluded_records
             declared_inputs = @($InputPaths)
             declared_outputs = @($OutputPaths)
-            next_action = "Erneut ohne -DryRun, mit -Title '$resolvedTitle', -CutoffTimestampUtc '$suggestedCutoffAtUtc' und -CutoffSourceId '$([string]$legacy.export.selection.last_visible_user_source_id)' ausfuehren."
+            next_action = "Erneut ohne -DryRun, mit -Title '$resolvedTitle', -CutoffTimestampUtc '$suggestedCutoffAtUtc' und -CutoffSourceId '$([string]$legacy.export.selection.last_input_source_id)' ausfuehren."
         } | ConvertTo-Json -Depth 10
         return
     }
@@ -186,6 +189,7 @@ try {
                 source_session_id = [string]$message.source_session_id
                 source_thread_id = [string]$message.source_thread_id
                 source_thread_source = [string]$message.source_thread_source
+                orchestrator_thread_id = [string]$message.orchestrator_thread_id
                 record_type = [string]$message.record_type
                 payload_type = [string]$message.payload_type
                 content_types = @($message.content_types)
@@ -200,7 +204,7 @@ try {
     foreach ($message in $messages) { $fingerprintParts.Add(([string]$message.role + [char]0 + [string]$message.content)) }
     $fingerprint = Get-Sha256Text ([string]::Join([char]1, $fingerprintParts))
     $chat = [ordered]@{
-        schema_version = '2.1.0'
+        schema_version = '2.2.0'
         metadata = [ordered]@{
             title = $resolvedTitle
             normalized_title = $normalizedTitle
@@ -222,12 +226,14 @@ try {
                 cutoff_source_id = [string]$legacy.export.selection.cutoff_source_id
                 main_thread_verified = [bool]$legacy.export.selection.main_thread_verified
                 human_visibility_verified = [bool]$legacy.export.selection.human_visibility_verified
+                orchestrator_provenance_verified = [bool]$legacy.export.selection.orchestrator_provenance_verified
                 chronology_verified = [bool]$legacy.export.selection.chronology_verified
                 excluded_records = [int]$legacy.export.selection.excluded_records
             }
             statistics = [ordered]@{
                 messages_total = $messages.Count
                 user_messages = @($messages | Where-Object role -eq 'user').Count
+                orchestrator_messages = @($messages | Where-Object role -eq 'orchestrator').Count
                 assistant_messages = @($messages | Where-Object role -eq 'assistant').Count
             }
             integrity = [ordered]@{

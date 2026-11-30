@@ -68,5 +68,12 @@
     "context": "Une équipe prépare un guide de révision des données avant publication.",
     "reference_title": "Guide de révision des données",
     "expected": "GUIDE_DE_REVISION_DES_DONNEES"
+  },
+  {
+    "id": "generic-activation-browser-export",
+    "app_title": "Advisor aktivieren",
+    "context": "Ein Browserexport dokumentiert RESOGENA-Deutsch-Themenwelten, Hubnavigation und anschliessend den Ausfall des lokalen Executors samt Fehlerbericht. Die Startaufforderung nennt das eigentliche Thema nicht.",
+    "reference_title": "RESOGENA Deutsch-Themenwelten, Hubnavigation und lokaler Executor-Ausfall",
+    "expected": "RESOGENA_DEUTSCH_THEMENWELTEN_HUBNAVIGATION_UND_LOKALER_EXECUTOR_AUSFALL"
   }
 ]

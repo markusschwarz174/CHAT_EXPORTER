@@ -5,10 +5,10 @@ Orchestrator als `agent_created_thread` angelegt wurden. Er ist bewusst vom
 Standardmodus getrennt: Eine Delegation ist keine direkte HUMAN-Nachricht und
 darf nicht nachtraeglich als solche ausgegeben werden.
 
-Der gemeinsame Einstieg lautet:
+Nach der HUMAN-Freigabe im PREFLIGHT lautet der interne Aufruf:
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode CodexOrchestratedArchive `
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode CodexOrchestratedArchive -Approval '<HUMAN-Freigabezeile>' `
   -Source AKTUELL `
   -Title 'Inhaltlicher Titel' `
   -DryRun

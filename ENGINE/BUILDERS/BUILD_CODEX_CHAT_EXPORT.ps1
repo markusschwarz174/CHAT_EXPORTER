@@ -15,6 +15,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$entryPoint = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'CHAT_EXPORTER.ps1'
+if ((Get-PSCallStack)[1].ScriptName -ne $entryPoint) {
+    throw 'PREFLIGHT_REQUIRED: Archiv-Builder ueber CHAT_EXPORTER.ps1 und PREFLIGHT starten.'
+}
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
 function Get-Sha256Text {

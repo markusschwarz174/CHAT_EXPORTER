@@ -30,11 +30,11 @@ try {
     $targetBase = Join-Path $testRoot 'EXPORTS'
     [void][IO.Directory]::CreateDirectory($targetBase)
 
-    $precheck = (& $entry -Mode ClaudeArchive -SessionPath $sessionPath -TargetBase $targetBase -DryRun | Out-String) | ConvertFrom-Json
+    $precheck = (& $entry -Mode Preflight -ExportMode ClaudeArchive -Approval "OK – Zielordner: $targetBase" -SessionPath $sessionPath -DryRun | Out-String) | ConvertFrom-Json
     if ($precheck.gate -ne 'PRECHECK' -or $precheck.result -ne 'READY') { throw "Claude-PRECHECK lieferte gate=$($precheck.gate) result=$($precheck.result)." }
     if ($precheck.statistics.messages_total -ne 5) { throw "Claude-PRECHECK erwartete 5 Nachrichten, erhielt $($precheck.statistics.messages_total)." }
 
-    $final = (& $entry -Mode ClaudeArchive -SessionPath $sessionPath -TargetBase $targetBase | Out-String) | ConvertFrom-Json
+    $final = (& $entry -Mode Preflight -ExportMode ClaudeArchive -Approval "OK – Zielordner: $targetBase" -SessionPath $sessionPath | Out-String) | ConvertFrom-Json
     if ($final.gate -ne 'FINAL' -or $final.result -ne 'PASS') { throw "Claude-Export lieferte gate=$($final.gate) result=$($final.result)." }
     if (-not $final.proposed_sidebar_name.StartsWith('X_CLAUDE_SMOKE_TEST_CLAUDE261026_EXP')) { throw "Unerwarteter Namensvorschlag: $($final.proposed_sidebar_name)" }
     if ($final.outputs_copied -ne 1) { throw "Claude-Export erwartete 1 OUTPUT, erhielt $($final.outputs_copied)." }

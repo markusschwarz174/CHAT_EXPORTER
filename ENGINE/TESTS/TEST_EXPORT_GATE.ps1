@@ -30,14 +30,46 @@ try {
     $env:CODEX_THREAD_ID = $sessionId
     $env:CODEX_SESSION_ID = $sessionId
 
-    $preview = (& $entryPoint -Mode CodexArchive -Source AKTUELL -Destination $destination -DryRun | Out-String) | ConvertFrom-Json
+    foreach ($mode in @('Preflight', 'CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive')) {
+        $route = & $entryPoint -Mode $mode | ConvertFrom-Json
+        if ($route.gate -ne 'PREFLIGHT' -or $route.trigger -ne 'PREFLIGHT CHAT EXPORTER') {
+            throw "Direkter Modus $mode hat PREFLIGHT umgangen."
+        }
+    }
+    $defaultRoute = & $entryPoint | ConvertFrom-Json
+    if ($defaultRoute.gate -ne 'PREFLIGHT') { throw 'Aufruf ohne Modus hat PREFLIGHT umgangen.' }
+    foreach ($invalid in @('OK', 'OK EXPORTED', 'OK – Zielordner: relative')) {
+        try {
+            & $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval $invalid
+            throw "Ungueltige Freigabe akzeptiert: $invalid"
+        } catch {
+            if ($_.Exception.Message -notlike 'PREFLIGHT_APPROVAL_REQUIRED:*') { throw }
+        }
+    }
+    try {
+        & $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval "OK – Zielordner: $destination" -Destination "$destination-other"
+        throw 'Zielueberschreibung wurde akzeptiert.'
+    } catch {
+        if ($_.Exception.Message -notlike 'PREFLIGHT_APPROVAL_REQUIRED:*') { throw }
+    }
+    foreach ($provider in @('CODEX', 'CLAUDE')) {
+        try {
+            & (Join-Path $projectRoot "ENGINE\BUILDERS\BUILD_${provider}_CHAT_EXPORT.ps1") -DryRun
+            throw "Direkter Aufruf des Builders $provider wurde akzeptiert."
+        } catch {
+            if ($_.Exception.Message -notlike 'PREFLIGHT_REQUIRED:*') { throw }
+        }
+    }
+    if (Test-Path -LiteralPath $destination) { throw 'PREFLIGHT-Route schrieb bereits ins Ziel.' }
+
+    $preview = (& $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -DryRun | Out-String) | ConvertFrom-Json
     if ($preview.gate -ne 'PRECHECK' -or $preview.result -ne 'READY') { throw 'PRECHECK lieferte keinen READY-Status.' }
     if ($preview.thread_id -ne $sessionId) { throw 'PRECHECK lieferte eine falsche Chat-ID.' }
     if (-not $preview.proposed_sidebar_name_after_pass.StartsWith('X_')) { throw 'PRECHECK lieferte keinen Namensentwurf.' }
     $previewCutoff = ([DateTimeOffset]$preview.suggested_cutoff_at_utc).ToUniversalTime().ToString('o')
     if ($previewCutoff -ne '2026-10-14T08:00:01.5470000+00:00') { throw 'PRECHECK verlor die Subsekundenpraezision des HUMAN-Cutoffs.' }
 
-    $result = (& $entryPoint -Mode CodexArchive -Source AKTUELL -Destination $destination -Title 'Gate Smoke Test' -CutoffTimestampUtc $previewCutoff -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
+    $result = (& $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -Title 'Gate Smoke Test' -CutoffTimestampUtc $previewCutoff -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
     if ($result.gate -ne 'FINAL' -or $result.result -ne 'PASS') { throw 'Automatisches Export-Gate lieferte keinen PASS.' }
     if ([int]$result.message_count -ne 1) { throw 'Semantik-Gate hielt den gebundenen HUMAN-Cutoff nicht ein.' }
     if ($result.thread_id -ne $sessionId) { throw 'FINAL lieferte eine falsche Chat-ID.' }
@@ -68,7 +100,7 @@ try {
     $failedReport = Get-Content -LiteralPath (Join-Path $archivePath 'VERIFY_REPORT.json') -Raw | ConvertFrom-Json
     if ($failedReport.result -ne 'FAIL') { throw 'Fehlgeschlagene Verifikation schrieb keinen FAIL-Report.' }
 
-    $retry = (& $entryPoint -Mode CodexArchive -Source AKTUELL -Destination $destination -Title 'Gate Smoke Test' -CutoffTimestampUtc $previewCutoff -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
+    $retry = (& $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -Title 'Gate Smoke Test' -CutoffTimestampUtc $previewCutoff -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
     if ($retry.result -ne 'PASS' -or $retry.archive_path -eq $archivePath) {
         throw 'Neustart nach FAIL erzeugte kein neues PASS-Archiv.'
     }

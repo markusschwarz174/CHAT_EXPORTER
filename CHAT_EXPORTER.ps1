@@ -1,34 +1,19 @@
 <#
 .SYNOPSIS
-Gemeinsamer Einstiegspunkt fuer das kanonische Projekt CHAT_EXPORTER.
+Gemeinsamer Einstieg fuer PREFLIGHT CHAT EXPORTER und Archivwerkzeuge.
 
 .DESCRIPTION
-Verdrahtet die beiden Exportpfade mit einem verpflichtenden Abschluss-Gate:
-
-  CodexArchive  Direkte lokale Codex-JSONL finden, Archiv erzeugen und
-                automatisch verifizieren. CodexRaw bleibt als Alias erhalten.
-  CodexOrchestratedArchive
-                Orchestrator-erstellte Codex-Arbeitschats mit eigener
-                Delegationsprovenienz exportieren und verifizieren.
-  ClaudeArchive Selbsttragendes Claude-Archiv mit Assets und Pruefbericht bauen.
-  Verify        Ein selbsttragendes CHAT_EXPORT-Archiv pruefen.
-  Test          Syntax-, Layout- und Regressionstests ausfuehren.
-  ValidateLayout Projektstruktur und Root-Sauberkeit pruefen.
-
-.EXAMPLE
-.\CHAT_EXPORTER.ps1 -Mode CodexArchive -Source AKTUELL -Destination 'D:\ARCHIVE' -Title 'Mein Chat'
-
-.EXAMPLE
-.\CHAT_EXPORTER.ps1 -Mode ClaudeArchive -SessionId '<ID>' -TargetBase 'D:\ARCHIVE'
-
-.EXAMPLE
-.\CHAT_EXPORTER.ps1 -Mode Verify -ArchivePath 'D:\ARCHIVE\MEIN_EXPORT'
+Ohne Modus oder mit einem frueheren Archivmodus wird PREFLIGHT angezeigt.
+Fuer einen Builderlauf uebergibt PREFLIGHT die HUMAN-Freigabe mit Zielordner.
+Verify, Test und ValidateLayout sind separate Wartungsbefehle.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
-    [ValidateSet('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive', 'Verify', 'Test', 'ValidateLayout')]
-    [string]$Mode,
+    [ValidateSet('Preflight', 'CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive', 'Verify', 'Test', 'ValidateLayout')]
+    [string]$Mode = 'Preflight',
+    [ValidateSet('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive')]
+    [string]$ExportMode,
+    [string]$Approval,
 
     # CodexRaw
     [string]$Source,
@@ -59,6 +44,36 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+$archiveModes = @('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive', 'ClaudeArchive')
+if ($Mode -in $archiveModes -or ($Mode -eq 'Preflight' -and -not $Approval)) {
+    [ordered]@{
+        gate = 'PREFLIGHT'
+        result = 'ACTION_REQUIRED'
+        trigger = 'PREFLIGHT CHAT EXPORTER'
+        instructions = Join-Path $PSScriptRoot 'ENGINE\SPECS\PREFLIGHT_CHAT_EXPORTER.md'
+        approval = 'OK – Zielordner: <vollständiger Pfad>'
+    } | ConvertTo-Json
+    return
+}
+
+$dispatchMode = $Mode
+if ($Mode -eq 'Preflight') {
+    if (-not $ExportMode) { throw 'PREFLIGHT_APPROVAL_REQUIRED: -ExportMode fehlt.' }
+    if ($Approval -notmatch '\AOK\s*[-–—]\s*Zielordner:[ \t]*(?<destination>[^\r\n]+)\z') {
+        throw 'PREFLIGHT_APPROVAL_REQUIRED: Erwartet wird OK – Zielordner: <vollständiger Pfad>.'
+    }
+    $approvedPath = $Matches.destination.Trim().Trim('"')
+    if (-not [IO.Path]::IsPathFullyQualified($approvedPath)) {
+        throw 'PREFLIGHT_APPROVAL_REQUIRED: Der Zielordner muss ein vollständiger Dateisystempfad sein.'
+    }
+    if ($PSBoundParameters.ContainsKey('Destination') -or $PSBoundParameters.ContainsKey('TargetBase')) {
+        throw 'PREFLIGHT_APPROVAL_REQUIRED: Das Exportziel stammt ausschliesslich aus der Freigabe.'
+    }
+    $approvedPath = [IO.Path]::GetFullPath($approvedPath)
+    $dispatchMode = $ExportMode
+}
+
 $layoutValidator = Join-Path $PSScriptRoot 'ENGINE\VALIDATION\VALIDATE_PROJECT_LAYOUT.ps1'
 $workfileCleanup = Join-Path $PSScriptRoot 'ENGINE\VALIDATION\CLEANUP_BUILDER_WORKFILES.ps1'
 
@@ -75,21 +90,21 @@ if ($Mode -ne 'ValidateLayout') {
     $null = & $layoutValidator -ProjectRoot $PSScriptRoot
 }
 
-switch ($Mode) {
+switch ($dispatchMode) {
     { $_ -in @('CodexArchive', 'CodexRaw', 'CodexOrchestratedArchive') } {
         $builder = Join-Path $PSScriptRoot 'ENGINE\BUILDERS\BUILD_CODEX_CHAT_EXPORT.ps1'
         if (-not (Test-Path -LiteralPath $builder -PathType Leaf)) {
             throw "Codex-Archiv-Builder fehlt: $builder"
         }
 
-        $arguments = @{}
-        foreach ($name in @('Source', 'Destination', 'Title', 'CutoffTimestampUtc', 'CutoffSourceId')) {
+        $arguments = @{ Destination = $approvedPath }
+        foreach ($name in @('Source', 'Title', 'CutoffTimestampUtc', 'CutoffSourceId')) {
             if ($PSBoundParameters.ContainsKey($name)) { $arguments[$name] = $PSBoundParameters[$name] }
         }
         if ($CodexInputPaths.Count -gt 0) { $arguments.InputPaths = $CodexInputPaths }
         if ($CodexOutputPaths.Count -gt 0) { $arguments.OutputPaths = $CodexOutputPaths }
         if ($IncludeInternal) { $arguments.IncludeInternal = $true }
-        if ($Mode -eq 'CodexOrchestratedArchive') { $arguments.ConversationMode = 'Orchestrated' }
+        if ($dispatchMode -eq 'CodexOrchestratedArchive') { $arguments.ConversationMode = 'Orchestrated' }
         if ($DryRun) { $arguments.DryRun = $true }
         $result = & $builder @arguments
         $null = & $workfileCleanup -ProjectRoot $PSScriptRoot
@@ -104,9 +119,9 @@ switch ($Mode) {
             throw "Claude-Archiv-Builder fehlt: $builder"
         }
 
-        $arguments = @{}
+        $arguments = @{ TargetBase = $approvedPath }
         foreach ($name in @(
-            'SessionId', 'SessionPath', 'TargetBase', 'Title', 'NormalizedTitle',
+            'SessionId', 'SessionPath', 'Title', 'NormalizedTitle',
             'CutoffLine', 'ExpectedMessages', 'InputPaths', 'OutputPaths', 'IgnorePaths'
         )) {
             if ($PSBoundParameters.ContainsKey($name)) { $arguments[$name] = $PSBoundParameters[$name] }

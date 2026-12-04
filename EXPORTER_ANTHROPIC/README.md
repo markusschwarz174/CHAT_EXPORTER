@@ -16,10 +16,9 @@ er sammelt die Praxis dazu.
 
 ## Kurzaufruf im abzuschliessenden Claude-Chat
 
-> Lies und befolge `CHAT_EXPORTER/ENGINE/SPECS/STARTPROMPT_CLAUDE_CHAT_EXPORT.md`. Zielbasis: `<ZIELORDNER>`.
+> PREFLIGHT CHAT EXPORTER
 
-Ohne Zielbasis landet das Archiv unter `ENGINE/OUTPUT/EXPORTS/`. Für einen
-dauerhaften Export `-TargetBase` auf `95_CHATS_EXPORTED` setzen.
+Nach der HUMAN-Freigabe mit Zielordner übernimmt der interne Ablauf.
 
 ## Ablauf
 
@@ -34,7 +33,7 @@ Cleanup und Layoutprüfung automatisch mit.
 2. PRECHECK:
 
    ```powershell
-   pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode ClaudeArchive `
+   pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode ClaudeArchive -Approval '<HUMAN-Freigabezeile>' `
      -SessionId <ID> -DryRun
    ```
 

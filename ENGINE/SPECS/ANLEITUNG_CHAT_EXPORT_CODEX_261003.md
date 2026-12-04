@@ -78,7 +78,9 @@ X_<TITEL>_<LLM><STARTDATUM>_EXP<EXPORTDATUM>_<HHMM>
 
 In einem abzuschliessenden Codex-Chat genügt künftig:
 
-> Lies und befolge `STARTPROMPT_CODEX_CHAT_EXPORT.md`. Zielbasis: `<ZIELORDNER>`.
+> PREFLIGHT CHAT EXPORTER
+
+Die Routine übergibt nach `OK – Zielordner: <Pfad>` an den internen Codex-Export.
 
 Der Startprompt und `VERIFY_CHAT_ARCHIVE.ps1` müssen an einem stabilen Ort liegen. Der Verifier prüft Nachrichtentexte, Transkript-Fingerprint sowie Größe und SHA-256 aller kopierten Assets.
 

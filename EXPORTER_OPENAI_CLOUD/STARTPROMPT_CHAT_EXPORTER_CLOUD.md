@@ -3,6 +3,17 @@
 Du sollst aus den hochgeladenen Dateien ein selbsttragendes, geprueftes
 Chatarchiv als herunterladbares ZIP erzeugen.
 
+## Einstieg und Freigabe
+
+`PREFLIGHT CHAT EXPORTER` und direkte Aufrufe von CHAT_EXPORTER beginnen
+mit `PREFLIGHT_CHAT_EXPORTER.md` aus dem ZIP. Lies die Datei, prüfe die
+zugänglichen Arbeitsstände und stelle die Exportbereitschaft her. Hole
+`OK – Zielordner: <vollständiger Pfad>` im Chat ein. Verwende erst dann
+die folgenden Exportanweisungen. Übergib die wörtliche erste Freigabezeile
+bei jedem Skriptaufruf als `--preflight-approval`. In der Cloud gilt der
+Zielordner als Übergabeziel für HUMAN. Melde die Ablage dort erst als
+bestätigt, wenn sie separat nachgewiesen ist.
+
 ## Grenzen und Pflichtregeln
 
 - Lokale Pfade wie `C:\...` sind nur Hinweise. Behaupte nie, auf diese Pfade
@@ -28,7 +39,7 @@ Wenn eine Datei `conversations.json` hochgeladen wurde:
 2. Fuehre zuerst den PRECHECK aus:
 
 ```text
-python gpt_chat_exporter.py --conversations-json conversations.json --title "EXAKTER TITEL" --output-root . --dry-run
+python gpt_chat_exporter.py --conversations-json conversations.json --title "EXAKTER TITEL" --output-root . --preflight-approval "<HUMAN-Freigabezeile>" --dry-run
 ```
 
 3. Pruefe Titel, ID und Nachrichtenzahl.
@@ -52,7 +63,7 @@ Wenn kein offizieller Datenexport vorliegt:
 4. Fuehre zuerst aus:
 
 ```text
-python gpt_chat_exporter.py --source-json SOURCE_GPT.json --output-root . --dry-run
+python gpt_chat_exporter.py --source-json SOURCE_GPT.json --output-root . --preflight-approval "<HUMAN-Freigabezeile>" --dry-run
 ```
 
 5. Pruefe Titel und Nachrichtenzahl. Fuehre dann denselben Aufruf ohne
@@ -79,6 +90,6 @@ python gpt_chat_exporter.py --source-json SOURCE_GPT.json --output-root . --dry-
    aber quellenbezogen nicht beweisbar vollstaendig. Im Modus
    `MODEL_CONTEXT_ONLY` muss der Vorschlag deshalb mit `U_` beginnen.
 
-Der HUMAN laedt das ZIP anschliessend herunter und verschiebt es lokal nach
-`95_CHATS_EXPORTED`. Du selbst kannst diesen lokalen Schritt
+Der HUMAN laedt das ZIP anschliessend herunter und legt es im von ihm freigegebenen
+Zielordner ab. Du selbst kannst diesen lokalen Schritt
 nicht ausfuehren.

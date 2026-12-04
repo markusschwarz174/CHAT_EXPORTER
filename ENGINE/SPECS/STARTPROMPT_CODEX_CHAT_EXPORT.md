@@ -1,6 +1,6 @@
 # STARTPROMPT — selbsttragender Codex-Chat-Export
 
-Exportiere diesen Codex-Chat als überprüfbares, selbsttragendes Archiv.
+Dieser interne Ablauf wird erst nach [PREFLIGHT CHAT EXPORTER](PREFLIGHT_CHAT_EXPORTER.md) und der HUMAN-Freigabe ausgeführt. Direkte Aufrufe zuerst zum PREFLIGHT leiten.
 
 Lies zuerst `AGENTS.md`, [EXPORT_GATE.md](EXPORT_GATE.md) und [EXPORT_WORKFLOW.md](EXPORT_WORKFLOW.md).
 Verwende fuer direkt gestartete Benutzerchats den Modus `CodexArchive` des
@@ -14,13 +14,13 @@ belegt, verwende den Opt-in-Modus `CodexOrchestratedArchive` und lies zusaetzlic
 1. PRECHECK:
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode <CodexArchive|CodexOrchestratedArchive> -Source AKTUELL -Title '<INHALTLICHER TITEL>' -DryRun
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode <CodexArchive|CodexOrchestratedArchive> -Approval '<HUMAN-Freigabezeile>' -Source AKTUELL -Title '<INHALTLICHER TITEL>' -DryRun
 ```
 
 2. Titel, Nachrichtenzahl und deklarierte Inputs/Outputs pruefen.
 3. Finaler Lauf mit demselben `-Title` und den PRECHECK-Werten für
    `-CutoffTimestampUtc` und `-CutoffSourceId`. Ergänze bei Bedarf
-   `-Destination`, `-CodexInputPaths` und `-CodexOutputPaths`.
+   `-CodexInputPaths` und `-CodexOutputPaths`. Verwende dieselbe Freigabezeile und denselben Exportmodus.
 4. Die Verifikation erfolgt automatisch im selben Lauf.
 5. Bei `FAIL`: Bericht lesen, Ursache beheben und zu Schritt 1 zurueckkehren.
    Nicht manuell fertigmelden.
@@ -28,7 +28,7 @@ belegt, verwende den Opt-in-Modus `CodexOrchestratedArchive` und lies zusaetzlic
 ## Auftrag
 
 1. Bestimme die lokale Sitzungsquelle des aktuellen Chats und exportiere alle
-   fuer HUMAN sichtbaren Nachrichten bis einschliesslich dieser Exportanweisung.
+   fuer HUMAN sichtbaren Nachrichten bis einschliesslich der HUMAN-Freigabe.
    In orchestrierten Arbeitschats bleibt der zugestellte Auftrag als Rolle
    `orchestrator` mit Quell-Thread-ID erhalten und wird nicht als HUMAN umgedeutet.
 2. Erhalte den Nachrichtentext 1:1. Unterscheide bei ASSISTANT sichtbar zwischen `commentary` und `final_answer`.

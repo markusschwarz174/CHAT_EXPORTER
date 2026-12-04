@@ -1,19 +1,15 @@
-# Kurzer Exportauftrag und Chat-Aktionen
+# Interner Exportablauf und Chat-Aktionen
 
-## Antwortvorlage für HUMAN
-
-> Exportiere diesen Chat mit ChatExporter.
-
-Der Auftrag startet PRECHECK und Export mit dem Standardziel. Ergänze nur
-Abweichungen, beispielsweise `Ziel: D:\Chatarchive`, `Titel: Mein Titel` oder
-`Inputs: <Pfade>; Outputs: <Pfade>`. Ohne ausdrücklichen Titel schlägt die AI
-selbst einen Titel vor und übergibt ihn mit `-Title`. Nur bei einer Lücke, die
-den Export blockiert, fragt sie gezielt nach.
+[PREFLIGHT CHAT EXPORTER](PREFLIGHT_CHAT_EXPORTER.md) startet diesen Ablauf
+erst nach der HUMAN-Freigabe mit Zielordner. Direkte Chat-Aufrufe gehen an
+PREFLIGHT. Verwende den bestätigten Zielordner und einen gegebenenfalls
+freigegebenen Titel sowie deklarierte Inputs und Outputs. Ohne ausdrücklichen
+Titel leitet die AI einen inhaltlichen Titel aus dem Chat ab.
 
 ## PRECHECK
 
 1. Ermittle die aktuelle Sitzung über ihre technische ID. Ermittle den
-   Ausschnitt bis einschliesslich des Exportauftrags und inventarisiere die
+   Ausschnitt bis einschliesslich der HUMAN-Freigabe und inventarisiere die
    Inputs und Outputs. Verwende bei Claude eine explizite Session-ID.
 2. Wähle den Titel nach [Titelregeln](EXPORT_TITLES.md). Übergebe ihn bereits
    im Dry Run. Der Exporter liefert `archive_name` als Dateinamenvorschau.

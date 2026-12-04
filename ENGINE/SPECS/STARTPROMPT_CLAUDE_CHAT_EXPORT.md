@@ -1,20 +1,20 @@
 # STARTPROMPT: selbsttragender Claude-Chat-Export
 
-Exportiere diesen Claude-Chat als überprüfbares, selbsttragendes Archiv. Es gelten `ANLEITUNG_CHAT_EXPORT_260819.md` und `ANLEITUNG_CHAT_EXPORT_CODEX_261003.md` im selben Ordner. Dieser Prompt regelt nur, was für Claude anders ist.
+Dieser interne Ablauf wird erst nach [PREFLIGHT CHAT EXPORTER](PREFLIGHT_CHAT_EXPORTER.md) und der HUMAN-Freigabe ausgeführt. Direkte Aufrufe zuerst zum PREFLIGHT leiten. Es gelten zusätzlich `ANLEITUNG_CHAT_EXPORT_260819.md` und `ANLEITUNG_CHAT_EXPORT_CODEX_261003.md`.
 
 Lies zuerst `CLAUDE.md`, [EXPORT_GATE.md](EXPORT_GATE.md) und [EXPORT_WORKFLOW.md](EXPORT_WORKFLOW.md).
 
 ## Werkzeug
 
 ```powershell
-pwsh -NoProfile -File CHAT_EXPORTER\CHAT_EXPORTER.ps1 -Mode ClaudeArchive -SessionId <id> [-DryRun]
+pwsh -NoProfile -File CHAT_EXPORTER\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode ClaudeArchive -Approval '<HUMAN-Freigabezeile>' -SessionId <id> [-DryRun]
 ```
 
 Das Einstiegsscript ruft `ENGINE/BUILDERS/BUILD_CLAUDE_CHAT_EXPORT.ps1` auf und erledigt Cleanup und Layoutprüfung. Den Builder nicht direkt aufrufen. Praxisnotizen und bekannte Probleme stehen in `CHAT_EXPORTER/EXPORTER_ANTHROPIC/`.
 
 Der Builder liest die lokale Sitzungsdatei unter `%USERPROFILE%\.claude\projects\<projekt>\<session-id>.jsonl`. Ohne `-SessionId` nimmt er die zuletzt geschriebene Sitzung. Im laufenden Chat ist das dieser Chat. Ohne `-CutoffLine` endet der Export mit der letzten HUMAN-Nachricht, also mit dieser Exportanweisung.
 
-Zielbasis ist ohne `-TargetBase` der Ordner `ENGINE/OUTPUT/EXPORTS`. Nennt HUMAN einen anderen Zielordner, gilt dieser.
+Die Zielbasis stammt aus der HUMAN-Freigabe. Verwende für PRECHECK und finalen Export dieselbe Freigabezeile.
 
 ## Ablauf
 
@@ -65,9 +65,3 @@ Kompakt melden:
 Die [kurze Abschlussmeldung und Chat-Aktionen](EXPORT_WORKFLOW.md) gelten auch hier. Automatisches Umbenennen ist nur mit einem offiziellen Werkzeug für genau diese Claude-Sitzung möglich. Verschieben erfolgt nur nach **OK EXPORTED**.
 
 Keine Dateien löschen. Fehlende Artefakte nicht erfinden.
-
-## Kurzaufruf
-
-In einem abzuschliessenden Claude-Chat genügt:
-
-> Exportiere diesen Chat mit ChatExporter.

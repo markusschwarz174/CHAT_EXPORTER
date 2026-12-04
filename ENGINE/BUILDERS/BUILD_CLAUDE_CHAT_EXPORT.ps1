@@ -30,12 +30,6 @@ Diese mit -OutputPaths angeben.
 Ohne -CutoffLine endet der Export mit der letzten HUMAN-Nachricht der Datei,
 im laufenden Chat also mit der Exportanweisung.
 
-.EXAMPLE
-# Vorschau ohne zu schreiben, aktueller (zuletzt geschriebener) Chat
-.\BUILD_CLAUDE_CHAT_EXPORT.ps1 -DryRun
-
-.EXAMPLE
-.\BUILD_CLAUDE_CHAT_EXPORT.ps1 -SessionId 8057b8bc-7b54-4ea6-8ee3-5532f28d30b5 -OutputPaths 'C:\pfad\datei.md'
 #>
 [CmdletBinding()]
 param(
@@ -53,6 +47,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$entryPoint = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'CHAT_EXPORTER.ps1'
+if ((Get-PSCallStack)[1].ScriptName -ne $entryPoint) {
+    throw 'PREFLIGHT_REQUIRED: Archiv-Builder ueber CHAT_EXPORTER.ps1 und PREFLIGHT starten.'
+}
 # Claude-Code-JSONL-Eintraege haben je nach Version und Typ unterschiedliche
 # Felder (isSidechain, isMeta, origin, attachment.*). Der Builder liest sie
 # bewusst tolerant. CHAT_EXPORTER.ps1 setzt StrictMode Latest, und das erbt

@@ -8,8 +8,11 @@ Erfolg.
 
 ## Zustandsfolge
 
+Der Export wird vom [PREFLIGHT](PREFLIGHT_CHAT_EXPORTER.md) nach der
+HUMAN-Freigabe gestartet.
+
 ```text
-START -> PRECHECK -> EXPORT -> VERIFY -> PASS -> ABSCHLUSSMELDUNG
+PREFLIGHT (HUMAN-OK + Zielordner) -> PRECHECK -> EXPORT -> VERIFY -> PASS -> ABSCHLUSSMELDUNG
                     ^           |
                     |--- FAIL --|
 ```

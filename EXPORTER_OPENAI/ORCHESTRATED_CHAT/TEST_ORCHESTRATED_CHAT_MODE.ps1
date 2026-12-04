@@ -34,16 +34,16 @@ try {
 
     $directFailed = $false
     try {
-        $null = & $entryPoint -Mode CodexArchive -Source AKTUELL -Destination $destination -Title 'Direct Must Reject' -DryRun 2>&1
+        $null = & $entryPoint -Mode Preflight -ExportMode CodexArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -Title 'Direct Must Reject' -DryRun 2>&1
     }
     catch { $directFailed = $true }
     if (-not $directFailed) { throw 'Der direkte Codex-Modus akzeptierte unerlaubt einen agent_created_thread.' }
 
-    $preview = (& $entryPoint -Mode CodexOrchestratedArchive -Source AKTUELL -Destination $destination -Title 'Orchestrated Chat Test' -DryRun | Out-String) | ConvertFrom-Json
+    $preview = (& $entryPoint -Mode Preflight -ExportMode CodexOrchestratedArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -Title 'Orchestrated Chat Test' -DryRun | Out-String) | ConvertFrom-Json
     if ($preview.gate -ne 'PRECHECK' -or $preview.result -ne 'READY') { throw 'Orchestrierter PRECHECK war nicht READY.' }
     if ($preview.suggested_cutoff_source_id -ne 'd2' -or $preview.suggested_cutoff_role -ne 'orchestrator') { throw 'Orchestrierter Cutoff wurde nicht an die letzte Delegation gebunden.' }
 
-    $final = (& $entryPoint -Mode CodexOrchestratedArchive -Source AKTUELL -Destination $destination -Title 'Orchestrated Chat Test' -CutoffTimestampUtc ([string]$preview.suggested_cutoff_at_utc) -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
+    $final = (& $entryPoint -Mode Preflight -ExportMode CodexOrchestratedArchive -Approval "OK – Zielordner: $destination" -Source AKTUELL -Title 'Orchestrated Chat Test' -CutoffTimestampUtc ([string]$preview.suggested_cutoff_at_utc) -CutoffSourceId ([string]$preview.suggested_cutoff_source_id) | Out-String) | ConvertFrom-Json
     if ($final.gate -ne 'FINAL' -or $final.result -ne 'PASS') { throw 'Orchestrierter Export lieferte keinen FINAL/PASS.' }
 
     $chat = Get-Content -LiteralPath (Join-Path $final.archive_path 'CHAT_EXPORT.json') -Raw | ConvertFrom-Json

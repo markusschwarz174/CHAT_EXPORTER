@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+Chat-Aufrufe für CHAT_EXPORTER beginnen immer mit [PREFLIGHT CHAT EXPORTER](ENGINE/SPECS/PREFLIGHT_CHAT_EXPORTER.md).
+Die folgenden Exportregeln gelten beim anschliessenden internen Export.
+
 Diese Datei ist der Claude-Einstiegspunkt fuer CHAT_EXPORTER.
 
 Lies vor einem Export vollstaendig und befolge in dieser Reihenfolge:

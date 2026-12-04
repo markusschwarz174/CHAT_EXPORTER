@@ -1,5 +1,8 @@
 # AGENTS.md
 
+Chat-Aufrufe für CHAT_EXPORTER beginnen immer mit [PREFLIGHT CHAT EXPORTER](ENGINE/SPECS/PREFLIGHT_CHAT_EXPORTER.md).
+Die folgenden Exportregeln gelten beim anschliessenden internen Export.
+
 Vor jeder Arbeit in diesem Ordner vollstaendig lesen:
 
 1. `ENGINE/SPECS/EXPORT_GATE.md`

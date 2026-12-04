@@ -9,14 +9,14 @@ danach `ENGINE/SPECS/EXPORT_GATE.md`.
 
 ## Exportauftrag im Chat
 
-> Exportiere diesen Chat mit ChatExporter.
+> PREFLIGHT CHAT EXPORTER
 
-Die AI wählt einen inhaltlichen Titel und prüft die Namensvorschau. Nach PASS
-benennt sie den bestätigten Chat mit dem offiziellen App-Werkzeug automatisch
-um, wenn das Werkzeug verfügbar ist. Für die Sidebar genügt danach die separate
-Antwort **OK EXPORTED**. Details und optionale Angaben stehen in der
-[Vorlage](ENGINE/SPECS/EXPORT_WORKFLOW.md). Für lokale Exporte ist PowerShell 7 unter
-Windows vorgesehen.
+Auch `CHAT_EXPORTER` und «Exportiere diesen Chat mit ChatExporter» öffnen
+[PREFLIGHT](ENGINE/SPECS/PREFLIGHT_CHAT_EXPORTER.md). Die Routine stellt die
+Exportbereitschaft her, bündelt Entscheidungen und wartet einmal auf
+`OK – Zielordner: <vollständiger Pfad>`. Erst danach beginnt der interne
+Export. Für eine spätere Sidebar-Verschiebung gilt das separate
+**OK EXPORTED**. Lokale Exporte laufen unter PowerShell 7 für Windows.
 
 ## Gemeinsamer Einstieg
 
@@ -26,13 +26,17 @@ pwsh -NoProfile -File .\CHAT_EXPORTER.ps1 -Mode <MODUS> [Parameter]
 
 | Modus | Zweck | Verifikation |
 |---|---|---|
-| `CodexArchive` | Codex-Session als selbsttragendes Archiv exportieren | automatisch, verpflichtend |
-| `CodexRaw` | kompatibler Alias fuer `CodexArchive` | automatisch, verpflichtend |
-| `CodexOrchestratedArchive` | Orchestrator-erstellten Codex-Arbeitschat mit Delegationsprovenienz exportieren | automatisch, verpflichtend |
-| `ClaudeArchive` | Claude-Session samt Assets archivieren | automatisch, verpflichtend |
+| `Preflight` | Routine aufrufen; mit Freigabe den bestätigten Exportmodus ausführen | automatisch beim finalen Export |
+| `CodexArchive` | Als `-ExportMode`: Codex-Session als selbsttragendes Archiv exportieren | automatisch, verpflichtend |
+| `CodexRaw` | Als `-ExportMode`: kompatibler Alias fuer `CodexArchive` | automatisch, verpflichtend |
+| `CodexOrchestratedArchive` | Als `-ExportMode`: Orchestrator-erstellten Codex-Arbeitschat mit Delegationsprovenienz exportieren | automatisch, verpflichtend |
+| `ClaudeArchive` | Als `-ExportMode`: Claude-Session samt Assets archivieren | automatisch, verpflichtend |
 | `Verify` | bestehendes Archiv erneut pruefen | explizite Nachkontrolle |
 | `Test` | Regressionen und Gate-Smoketest ausfuehren | inklusive FAIL-Neustart |
 | `ValidateLayout` | Root und Pflichtordner kontrollieren | sofortiger PASS/FAIL |
+
+Ein Aufruf ohne Modus oder mit einem bisherigen Archivmodus als `-Mode`
+verweist auf PREFLIGHT. Die Wartungsmodi bleiben direkt aufrufbar.
 
 ## Projektstruktur
 
@@ -58,10 +62,10 @@ von automatisch weggeräumten Arbeitsresten.
 
 ## Codex: PRECHECK und Export
 
-Zuerst die Vorschau ausfuehren:
+Nach der HUMAN-Freigabe zuerst die Vorschau ausführen:
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode CodexArchive `
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode CodexArchive -Approval '<HUMAN-Freigabezeile>' `
   -Source AKTUELL `
   -Title 'Aussagekraeftiger Chattitel' `
   -DryRun
@@ -70,7 +74,7 @@ Zuerst die Vorschau ausfuehren:
 Danach mit einem bewusst gewaehlten Titel final exportieren:
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode CodexArchive `
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode CodexArchive -Approval '<HUMAN-Freigabezeile>' `
   -Source AKTUELL `
   -Title 'Aussagekraeftiger Chattitel' `
   -CutoffTimestampUtc '<suggested_cutoff_at_utc>' `
@@ -79,14 +83,14 @@ Danach mit einem bewusst gewaehlten Titel final exportieren:
   -CodexOutputPaths 'C:\PFAD\OUTPUT_ORDNER'
 ```
 
-Ohne `-Destination` landen Archive unter `ENGINE/OUTPUT/EXPORTS/`.
+Das Archivziel wird ausschliesslich aus der HUMAN-Freigabe gelesen.
 `95_CHATS_EXPORTED/` ist als optionales explizites Ziel im Root zugelassen.
 `-Title` ist beim finalen Codex-Export verpflichtend. Fehlende deklarierte
 Inputs oder Outputs erzeugen `FAIL`. Bei Erfolg enthaelt die letzte JSON-Ausgabe
 den kopierbaren Wert `proposed_sidebar_name`.
 
 Fuer einen mit dem Codex-Orchestrator erzeugten `agent_created_thread` wird
-stattdessen `-Mode CodexOrchestratedArchive` verwendet. Der Modus archiviert
+stattdessen `-ExportMode CodexOrchestratedArchive` verwendet. Der Modus archiviert
 `create_thread`- und `send_message_to_thread`-Lieferungen mit der eigenen Rolle
 `orchestrator`; er etikettiert sie nicht als direkte HUMAN-Nachrichten. Details
 stehen unter [ORCHESTRATED_CHAT](EXPORTER_OPENAI/ORCHESTRATED_CHAT/README.md).
@@ -94,8 +98,8 @@ stehen unter [ORCHESTRATED_CHAT](EXPORTER_OPENAI/ORCHESTRATED_CHAT/README.md).
 ## Claude: PRECHECK und Export
 
 ```powershell
-.\CHAT_EXPORTER.ps1 -Mode ClaudeArchive -SessionId <ID> -DryRun
-.\CHAT_EXPORTER.ps1 -Mode ClaudeArchive -SessionId <ID>
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode ClaudeArchive -Approval '<HUMAN-Freigabezeile>' -SessionId <ID> -DryRun
+.\CHAT_EXPORTER.ps1 -Mode Preflight -ExportMode ClaudeArchive -Approval '<HUMAN-Freigabezeile>' -SessionId <ID>
 ```
 
 Details, Unterschiede zu GPT und bekannte Probleme stehen in `EXPORTER_ANTHROPIC/`.
